@@ -70,7 +70,7 @@ static int find_or_add_thread_locked(DeadlockDetector *dd, const char *name) {
     DDThreadNode *t = &dd->threads[id];
     memset(t, 0, sizeof(*t));
     t->id = id;
-    snprintf(t->name, sizeof(t->name), "%s", name);
+    snprintf(t->name, sizeof(t->name), "%.*s", (int)(sizeof(t->name) - 1), name);
     t->active = true;
     t->waiting_resource = -1;
     return id;
@@ -94,7 +94,7 @@ static int find_or_add_resource_locked(DeadlockDetector *dd, const char *name) {
     DDResourceNode *r = &dd->resources[id];
     memset(r, 0, sizeof(*r));
     r->id = id;
-    snprintf(r->name, sizeof(r->name), "%s", name);
+    snprintf(r->name, sizeof(r->name), "%.*s", (int)(sizeof(r->name) - 1), name);
     r->active = true;
     r->owner_thread = -1;
     return id;
@@ -213,7 +213,8 @@ void dd_record_wait_start(DeadlockDetector *dd, const char *thread_name,
         t->waiting_resource = rid;
         t->wait_start_ms = now_ms();
         t->flagged_blocked = false;
-        snprintf(t->wait_reason, sizeof(t->wait_reason), "%s",
+        snprintf(t->wait_reason, sizeof(t->wait_reason), "%.*s",
+                 (int)(sizeof(t->wait_reason) - 1),
                  (reason && reason[0] != '\0') ? reason : "Tampon Kilidi");
 
         /* Kaynak başka bir iş parçacığında ise çekişme (contention) sayacını artır */
@@ -487,8 +488,13 @@ static void log_report_details(const DeadlockReport *rep,
                                 thread_names[t], res_names[thread_waits[t]]);
             }
         }
-        snprintf(block + pos, sizeof(block) - (size_t)pos,
-                 "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n");
+        if (pos > 0 && pos < (int)sizeof(block) - 1) {
+            int w = snprintf(block + pos, sizeof(block) - (size_t)pos,
+                             "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n");
+            if (w > 0) {
+                pos += w;
+            }
+        }
 
         report_write(report_file, ANSI_BOLDRED, use_color, "%s", block);
     }
@@ -584,7 +590,7 @@ bool dd_check_now(DeadlockDetector *dd, DeadlockReport *report_out, bool log_out
     /* 2) Bloke olmuş iş parçacıkları kontrolü */
     for (int i = 0; i < t_count; i++) {
         DDThreadNode *t = &dd->threads[i];
-        snprintf(thread_names[i], MAX_THREAD_NAME, "%s", t->name);
+        snprintf(thread_names[i], MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, t->name);
         thread_waits[i] = t->active ? t->waiting_resource : -1;
 
         if (!t->active || t->waiting_resource < 0 || t->wait_start_ms == 0) {
@@ -603,14 +609,15 @@ bool dd_check_now(DeadlockDetector *dd, DeadlockReport *report_out, bool log_out
                                      ? dd->resources[t->waiting_resource].owner_thread
                                      : -1;
             b->elapsed_ms = elapsed;
-            snprintf(b->reason, sizeof(b->reason), "%s", t->wait_reason);
+            snprintf(b->reason, sizeof(b->reason), "%.*s",
+                     (int)(sizeof(b->reason) - 1), t->wait_reason);
         }
     }
 
     /* 3) Kaynak çekişmesi (Resource Contention) kontrolü */
     for (int r = 0; r < r_count; r++) {
         const DDResourceNode *res = &dd->resources[r];
-        snprintf(res_names[r], MAX_BUFFER_NAME, "%s", res->name);
+        snprintf(res_names[r], MAX_BUFFER_NAME, "%.*s", MAX_BUFFER_NAME - 1, res->name);
         res_owners[r] = res->owner_thread;
 
         if (!res->active) {

@@ -150,7 +150,7 @@ int run_exp3_deadlock_scenario(const SimConfig *cfg,
         }
     }
 
-    snprintf(c1_args->name, MAX_THREAD_NAME, "%s", c1_name);
+    snprintf(c1_args->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, c1_name);
     c1_args->source_buffer = buf_b;
     c1_args->target_buffer = buf_a;
     c1_args->interval_ms = c1_ms;
@@ -158,7 +158,7 @@ int run_exp3_deadlock_scenario(const SimConfig *cfg,
     c1_args->reverse_lock_order = false; /* Düz sıra: B -> A */
     c1_args->running = running;
 
-    snprintf(c2_args->name, MAX_THREAD_NAME, "%s", c2_name);
+    snprintf(c2_args->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, c2_name);
     c2_args->source_buffer = buf_b;
     c2_args->target_buffer = buf_a;
     c2_args->interval_ms = c2_ms;
@@ -166,7 +166,7 @@ int run_exp3_deadlock_scenario(const SimConfig *cfg,
     c2_args->reverse_lock_order = true;  /* Zıt sıra: A -> B */
     c2_args->running = running;
 
-    snprintf(p1_args->name, MAX_THREAD_NAME, "%s", p1_name);
+    snprintf(p1_args->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, p1_name);
     p1_args->target_buffer = buf_a;
     p1_args->interval_ms = p1_ms;
     p1_args->running = running;

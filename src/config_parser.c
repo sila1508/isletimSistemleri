@@ -35,15 +35,19 @@ static void set_error(char *err_buf, size_t err_buf_size, const char *fmt, ...) 
     va_end(args);
 }
 
-/* Geçerli tanımlayıcı (harf/alt çizgi ile başlayan alfasayısal ad) kontrolü. */
+/* Geçerli tanımlayıcı (harf/alt çizgi ile başlayan alfasayısal ad ve uzunluk) kontrolü. */
 static bool is_valid_identifier(const char *s) {
     if (!s || s[0] == '\0') {
+        return false;
+    }
+    size_t len = strlen(s);
+    if (len >= MAX_THREAD_NAME || len >= MAX_BUFFER_NAME) {
         return false;
     }
     if (!isalpha((unsigned char)s[0]) && s[0] != '_') {
         return false;
     }
-    for (size_t i = 1; s[i] != '\0'; i++) {
+    for (size_t i = 1; i < len; i++) {
         if (!isalnum((unsigned char)s[i]) && s[i] != '_' && s[i] != '-') {
             return false;
         }
@@ -117,7 +121,7 @@ static int get_or_add_thread(SimConfig *cfg, const char *name,
     idx = cfg->thread_count++;
     ThreadConfig *t = &cfg->threads[idx];
     memset(t, 0, sizeof(*t));
-    snprintf(t->name, sizeof(t->name), "%s", name);
+    snprintf(t->name, sizeof(t->name), "%.*s", (int)(sizeof(t->name) - 1), name);
     t->role = THREAD_ROLE_UNKNOWN;
     t->interval_ms = DEFAULT_THREAD_INTERVAL_MS;
     t->has_flow = false;
@@ -237,7 +241,7 @@ static int parse_token(const char *token, int line_no, SimConfig *cfg,
         }
 
         BufferConfig *b = &cfg->buffers[cfg->buffer_count++];
-        snprintf(b->name, sizeof(b->name), "%s", buf_name);
+        snprintf(b->name, sizeof(b->name), "%.*s", (int)(sizeof(b->name) - 1), buf_name);
         b->capacity = capacity;
         return 0;
     }
@@ -255,7 +259,7 @@ static int parse_token(const char *token, int line_no, SimConfig *cfg,
         rf->line_no = line_no;
 
         char copy[128];
-        snprintf(copy, sizeof(copy), "%s", token);
+        snprintf(copy, sizeof(copy), "%.*s", (int)(sizeof(copy) - 1), token);
 
         char *p = copy;
         while (p != NULL) {
@@ -275,7 +279,7 @@ static int parse_token(const char *token, int line_no, SimConfig *cfg,
                           line_no, p, token);
                 return -1;
             }
-            snprintf(rf->parts[rf->part_count], MAX_THREAD_NAME, "%s", p);
+            snprintf(rf->parts[rf->part_count], MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, p);
             rf->part_count++;
             p = (gt != NULL) ? (gt + 1) : NULL;
         }
@@ -435,8 +439,10 @@ static int resolve_flows(SimConfig *cfg, const RawFlow *raw_flows, int raw_flow_
                 return -1;
             }
             t->role = THREAD_ROLE_CHAINED;
-            snprintf(t->source_buffer, sizeof(t->source_buffer), "%s", src_buf);
-            snprintf(t->target_buffer, sizeof(t->target_buffer), "%s", dst_buf);
+            snprintf(t->source_buffer, sizeof(t->source_buffer), "%.*s",
+                     (int)(sizeof(t->source_buffer) - 1), src_buf);
+            snprintf(t->target_buffer, sizeof(t->target_buffer), "%.*s",
+                     (int)(sizeof(t->target_buffer) - 1), dst_buf);
             t->has_flow = true;
         } else {
             /* İkili akış: P1>A (Üretici) veya A>C1 (Tüketici) */
@@ -468,7 +474,8 @@ static int resolve_flows(SimConfig *cfg, const RawFlow *raw_flows, int raw_flow_
                 if (t->has_flow) {
                     if (t->role == THREAD_ROLE_CONSUMER && t->target_buffer[0] == '\0') {
                         t->role = THREAD_ROLE_CHAINED;
-                        snprintf(t->target_buffer, sizeof(t->target_buffer), "%s", right);
+                        snprintf(t->target_buffer, sizeof(t->target_buffer), "%.*s",
+                                 (int)(sizeof(t->target_buffer) - 1), right);
                     } else {
                         set_error(err_buf, err_buf_size,
                                   "Satir %d: '%s' is parcacigi icin cikis akisi zaten tanimli.",
@@ -477,7 +484,8 @@ static int resolve_flows(SimConfig *cfg, const RawFlow *raw_flows, int raw_flow_
                     }
                 } else {
                     t->role = THREAD_ROLE_PRODUCER;
-                    snprintf(t->target_buffer, sizeof(t->target_buffer), "%s", right);
+                    snprintf(t->target_buffer, sizeof(t->target_buffer), "%.*s",
+                             (int)(sizeof(t->target_buffer) - 1), right);
                     t->has_flow = true;
                 }
             } else {
@@ -490,7 +498,8 @@ static int resolve_flows(SimConfig *cfg, const RawFlow *raw_flows, int raw_flow_
                 if (t->has_flow) {
                     if (t->role == THREAD_ROLE_PRODUCER && t->source_buffer[0] == '\0') {
                         t->role = THREAD_ROLE_CHAINED;
-                        snprintf(t->source_buffer, sizeof(t->source_buffer), "%s", left);
+                        snprintf(t->source_buffer, sizeof(t->source_buffer), "%.*s",
+                                 (int)(sizeof(t->source_buffer) - 1), left);
                     } else {
                         set_error(err_buf, err_buf_size,
                                   "Satir %d: '%s' is parcacigi icin giris akisi zaten tanimli.",
@@ -499,7 +508,8 @@ static int resolve_flows(SimConfig *cfg, const RawFlow *raw_flows, int raw_flow_
                     }
                 } else {
                     t->role = THREAD_ROLE_CONSUMER;
-                    snprintf(t->source_buffer, sizeof(t->source_buffer), "%s", left);
+                    snprintf(t->source_buffer, sizeof(t->source_buffer), "%.*s",
+                             (int)(sizeof(t->source_buffer) - 1), left);
                     t->has_flow = true;
                 }
             }
@@ -682,7 +692,7 @@ void config_print_summary(const SimConfig *cfg) {
            cfg->thread_count, CONFIG_MIN_THREADS);
     for (int i = 0; i < cfg->thread_count; i++) {
         const ThreadConfig *t = &cfg->threads[i];
-        char flow[96];
+        char flow[128];
         if (t->role == THREAD_ROLE_PRODUCER) {
             snprintf(flow, sizeof(flow), "%s > %s", t->name, t->target_buffer);
         } else if (t->role == THREAD_ROLE_CONSUMER) {
