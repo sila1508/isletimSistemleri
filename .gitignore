@@ -1,0 +1,6 @@
+# Derleme artıkları
+*.o
+exp3_runner
+test_hafsa
+.DS_Store
+logs/test_*.log
