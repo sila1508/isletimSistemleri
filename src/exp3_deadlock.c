@@ -8,40 +8,27 @@
 #include <string.h>
 
 /*
- * ============================================================================
- * Sakarya Üniversitesi - 2026-2027 Güz İşletim Sistemleri Dersi Projesi
- * Kişi 2 — Hafsa (Kilitlenme Tespiti ve Yapılandırma Ayrıştırıcısı)
- * Dosya: src/exp3_deadlock.c
- * Açıklama: Deney 3 — Zıt Sırada Kilit Alma (Opposite Lock Ordering) ile
- *           gerçek çoklu iş parçacıklı kilitlenme senaryosu.
+ * Sakarya Universitesi - Isletim Sistemleri Projesi
+ * Kisi 2 (Hafsa) - Deney 3: Yapay Kilitlenme Senaryosu
  *
- *           Entegrasyon:
- *            - Sıla'nın (Kişi 1) src/common/utils.c içindeki buffer_transfer()
- *              fonksiyonunda hold_both_locks=true ile iki zincirleme iş parçacığı:
- *                1) reverse_lock_order = false (Önce B kilidi -> Sonra A kilidi)
- *                2) reverse_lock_order = true  (Önce A kilidi -> Sonra B kilidi)
- *            - Üçüncü iş parçacığı olarak gerçek producer_thread() (P1 > A)
- *              çalıştırılır; kilitlenme sonrası A üzerinde ek çekişme ve bloke
- *              durumu üretir.
- *            - Tüm kilit olayları register_deadlock_hook() üzerinden
- *              DeadlockDetector'a akar ve arka plan izleyicisi tarafından yakalanır.
- * ============================================================================
+ * Lab10 (ThreadDemo1 / ThreadDemo2) mantigiyla iki is parcacigi iki tampon
+ * kilidini zit sirada (B->A ve A->B) alir; ucuncu is parcacigi (P1) A uzerinde
+ * ek cekisme olusturur. Sila'nin buffer_put, consumer_thread ve producer_thread
+ * fonksiyonlari ile dogrudan calisir.
  */
 
-/* Sıla'nın src/producer.c ve src/consumer.c dosyalarındaki iş parçacığı girişleri */
 extern void *producer_thread(void *arg);
 extern void *consumer_thread(void *arg);
 
 typedef struct {
-    volatile bool deadlock_caught;
-} Exp3CallbackState;
+    volatile bool caught;
+} Exp3State;
 
-static void on_exp3_deadlock_found(const DeadlockReport *report, void *user_ctx) {
-    Exp3CallbackState *st = (Exp3CallbackState *)user_ctx;
-    if (report && report->deadlock_detected && !st->deadlock_caught) {
-        st->deadlock_caught = true;
-        log_event("EXP3", "DOGRULAMA",
-                  "Deney 3 basarili: Zit sirada kilit alma kaynakli gercek kilitlenme yakalandi!");
+static void on_deadlock_detected(const DeadlockReport *rep, void *ctx) {
+    Exp3State *st = (Exp3State *)ctx;
+    if (rep && rep->deadlock_detected && !st->caught) {
+        st->caught = true;
+        log_event("EXP3", "BILGI", "Zit sirada kilit alma kaynakli kilitlenme yakalandi");
     }
 }
 
@@ -50,73 +37,53 @@ int run_exp3_deadlock_scenario(const SimConfig *cfg,
                                int observe_ms,
                                DeadlockMetrics *metrics_out) {
     if (!cfg || cfg->buffer_count < 2 || cfg->thread_count < CONFIG_MIN_THREADS) {
-        log_event("EXP3", "HATA",
-                  "Deney 3 icin en az 2 tampon ve %d is parcacigi gereklidir",
-                  CONFIG_MIN_THREADS);
+        log_event("EXP3", "HATA", "Deney 3 icin en az 2 tampon ve 3 is parcacigi gerekli");
         return -1;
     }
 
-    printf("\n******************************************************************\n");
-    printf("*      DENEY 3: YAPAY KILITLENME SENARYOSU (ZIT SIRADA KILIT)    *\n");
-    printf("*      (Sila'nin BoundedBuffer + Hafsa'nin DeadlockDetector'u)   *\n");
-    printf("******************************************************************\n\n");
+    printf("\n=== Deney 3: Zit Sirada Kilit Alma (Lab10 Yapisi) ===\n");
     fflush(stdout);
 
     logger_init();
 
-    /* Yapılandırmadaki ilk iki tamponu oluştur (ör. A ve B) */
     BoundedBuffer *buf_a = buffer_create(cfg->buffers[0].name, cfg->buffers[0].capacity);
     BoundedBuffer *buf_b = buffer_create(cfg->buffers[1].name, cfg->buffers[1].capacity);
     if (!buf_a || !buf_b) {
-        log_event("EXP3", "HATA", "Tamponlar olusturulamadi");
         buffer_destroy(buf_a);
         buffer_destroy(buf_b);
         return -1;
     }
 
-    /* Kilitlenme tespit motorunu başlat ve Sıla'nın utils.c kancasına bağla */
     DeadlockDetector dd;
     if (dd_init(&dd, cfg->blocked_threshold_ms) != 0) {
-        log_event("EXP3", "HATA", "DeadlockDetector baslatilamadi");
         buffer_destroy(buf_a);
         buffer_destroy(buf_b);
         return -1;
     }
     if (report_log_path && report_log_path[0] != '\0') {
-        dd_set_report_file(&dd, report_log_path, true);
+        dd_set_report_file(&dd, report_log_path, false);
     }
 
     dd_attach_to_utils(&dd);
 
-    /* Transfer işlemlerinin hemen başlayabilmesi için B tamponuna başlangıç öğeleri koy */
+    /* Lab07 put() karsiligi: transfer hemen baslasin diye B tamponuna baslangic verisi koy */
     for (int i = 0; i < 4 && i < buf_b->capacity; i++) {
-        BufferItem seed;
-        seed.value = next_item_value();
-        snprintf(seed.producer_name, MAX_THREAD_NAME, "INIT");
-        clock_gettime(CLOCK_MONOTONIC, &seed.created_at);
-        buffer_push(buf_b, seed, "INIT", NULL);
+        BufferItem item;
+        item.value = next_item_value();
+        snprintf(item.producer_name, MAX_THREAD_NAME, "INIT");
+        clock_gettime(CLOCK_MONOTONIC, &item.created_at);
+        buffer_put(buf_b, item, "INIT", NULL);
     }
 
-    Exp3CallbackState cb_state;
-    cb_state.deadlock_caught = false;
+    Exp3State st = { false };
+    dd_start_monitor(&dd, cfg->check_interval_ms, on_deadlock_detected, &st);
 
-    dd_start_monitor(&dd, cfg->check_interval_ms, on_exp3_deadlock_found, &cb_state);
-
-    /*
-     * Yapılandırmadan en az 3 iş parçacığı rolünü eşle:
-     *  - c1_args: Düz kilit sırası  (B -> A), hold_both_locks = true, reverse_lock_order = false
-     *  - c2_args: Ters kilit sırası (A -> B), hold_both_locks = true, reverse_lock_order = true
-     *  - p1_args: Üretici           (P1 > A), kilitlenme sırasında A üzerinde ek çekişme oluşturur
-     *
-     * Gerçek kilitlenme sonrasında iş parçacıkları detach edileceği için
-     * argüman yapıları yığın yerine heap üzerinde ayrılır.
-     */
+    /* Gercek kilitlenme sonrasi detach edilecegi icin argumanlar heap'te tutulur */
     volatile bool *running = (volatile bool *)calloc(1, sizeof(bool));
-    ConsumerArgs *c1_args = (ConsumerArgs *)calloc(1, sizeof(ConsumerArgs));
-    ConsumerArgs *c2_args = (ConsumerArgs *)calloc(1, sizeof(ConsumerArgs));
-    ProducerArgs *p1_args = (ProducerArgs *)calloc(1, sizeof(ProducerArgs));
-    if (!running || !c1_args || !c2_args || !p1_args) {
-        log_event("EXP3", "HATA", "Bellek ayrilamadi");
+    ConsumerArgs *c1 = (ConsumerArgs *)calloc(1, sizeof(ConsumerArgs));
+    ConsumerArgs *c2 = (ConsumerArgs *)calloc(1, sizeof(ConsumerArgs));
+    ProducerArgs *p1 = (ProducerArgs *)calloc(1, sizeof(ProducerArgs));
+    if (!running || !c1 || !c2 || !p1) {
         dd_stop_monitor(&dd);
         dd_detach_from_utils();
         dd_destroy(&dd);
@@ -124,115 +91,89 @@ int run_exp3_deadlock_scenario(const SimConfig *cfg,
     }
     *running = true;
 
-    const char *p1_name = "P1";
-    const char *c1_name = "C1";
-    const char *c2_name = "C2";
-    int p1_ms = 30;
-    int c1_ms = 60;
-    int c2_ms = 60;
+    const char *p1_name = "P1", *c1_name = "C1", *c2_name = "C2";
+    int p1_ms = 25, c1_ms = 60, c2_ms = 60;
+    int c_idx = 0;
+    bool p_set = false;
 
-    int chained_assigned = 0;
-    bool prod_assigned = false;
     for (int i = 0; i < cfg->thread_count; i++) {
         const ThreadConfig *t = &cfg->threads[i];
-        if (t->role == THREAD_ROLE_PRODUCER && !prod_assigned) {
+        if (t->role == THREAD_ROLE_PRODUCER && !p_set) {
             p1_name = t->name;
             p1_ms = (t->interval_ms >= 10) ? t->interval_ms : 25;
-            prod_assigned = true;
-        } else if (chained_assigned == 0) {
+            p_set = true;
+        } else if (c_idx == 0) {
             c1_name = t->name;
             c1_ms = (t->interval_ms >= 20) ? t->interval_ms : 60;
-            chained_assigned++;
-        } else if (chained_assigned == 1) {
+            c_idx++;
+        } else if (c_idx == 1) {
             c2_name = t->name;
             c2_ms = (t->interval_ms >= 20) ? t->interval_ms : 60;
-            chained_assigned++;
+            c_idx++;
         }
     }
 
-    snprintf(c1_args->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, c1_name);
-    c1_args->source_buffer = buf_b;
-    c1_args->target_buffer = buf_a;
-    c1_args->interval_ms = c1_ms;
-    c1_args->hold_both_locks = true;
-    c1_args->reverse_lock_order = false; /* Düz sıra: B -> A */
-    c1_args->running = running;
+    /* ThreadDemo1 benzeri: once B, sonra A */
+    snprintf(c1->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, c1_name);
+    c1->source_buffer = buf_b;
+    c1->target_buffer = buf_a;
+    c1->interval_ms = c1_ms;
+    c1->hold_both_locks = true;
+    c1->reverse_lock_order = false;
+    c1->running = running;
 
-    snprintf(c2_args->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, c2_name);
-    c2_args->source_buffer = buf_b;
-    c2_args->target_buffer = buf_a;
-    c2_args->interval_ms = c2_ms;
-    c2_args->hold_both_locks = true;
-    c2_args->reverse_lock_order = true;  /* Zıt sıra: A -> B */
-    c2_args->running = running;
+    /* ThreadDemo2 benzeri: once A, sonra B (zit sira) */
+    snprintf(c2->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, c2_name);
+    c2->source_buffer = buf_b;
+    c2->target_buffer = buf_a;
+    c2->interval_ms = c2_ms;
+    c2->hold_both_locks = true;
+    c2->reverse_lock_order = true;
+    c2->running = running;
 
-    snprintf(p1_args->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, p1_name);
-    p1_args->target_buffer = buf_a;
-    p1_args->interval_ms = p1_ms;
-    p1_args->running = running;
+    /* Ucuncu is parcacigi: A tamponuna uretim dener, cekisme olusturur */
+    snprintf(p1->name, MAX_THREAD_NAME, "%.*s", MAX_THREAD_NAME - 1, p1_name);
+    p1->target_buffer = buf_a;
+    p1->interval_ms = p1_ms;
+    p1->running = running;
 
-    pthread_t th_c1, th_c2, th_p1;
-    if (pthread_create(&th_c1, NULL, consumer_thread, c1_args) != 0 ||
-        pthread_create(&th_c2, NULL, consumer_thread, c2_args) != 0 ||
-        pthread_create(&th_p1, NULL, producer_thread, p1_args) != 0) {
-        log_event("EXP3", "HATA", "Deney 3 is parcaciklari baslatilamadi");
+    pthread_t th1, th2, th3;
+    if (pthread_create(&th1, NULL, consumer_thread, c1) != 0 ||
+        pthread_create(&th2, NULL, consumer_thread, c2) != 0 ||
+        pthread_create(&th3, NULL, producer_thread, p1) != 0) {
         dd_stop_monitor(&dd);
         dd_detach_from_utils();
         dd_destroy(&dd);
         return -1;
     }
 
-    /*
-     * Kilitlenmenin oluşması, bloke eşiğinin aşılması ve kaynak çekişmesinin
-     * gözlemlenmesi için bekle.
-     */
-    int max_wait_ms = (observe_ms > 0) ? observe_ms : 4000;
-    int post_detect_hold_ms = cfg->blocked_threshold_ms + cfg->check_interval_ms + 200;
-    int waited_ms = 0;
-    int after_detect_ms = 0;
+    int limit_ms = (observe_ms > 0) ? observe_ms : 4000;
+    int hold_ms = cfg->blocked_threshold_ms + cfg->check_interval_ms + 200;
+    int elapsed = 0, after = 0;
 
-    while (waited_ms < max_wait_ms) {
+    while (elapsed < limit_ms) {
         sleep_ms(50);
-        waited_ms += 50;
-
-        if (cb_state.deadlock_caught) {
-            after_detect_ms += 50;
-            if (after_detect_ms >= post_detect_hold_ms) {
-                break;
-            }
+        elapsed += 50;
+        if (st.caught) {
+            after += 50;
+            if (after >= hold_ms) break;
         }
     }
 
-    /* Anlık RAG/WFG grafiği ve final özet tablosunu yazdır */
     dd_print_graph(&dd);
     dd_print_summary(&dd);
 
     bool detected = dd_was_deadlock_detected(&dd);
-    if (metrics_out != NULL) {
-        dd_get_metrics(&dd, metrics_out);
-    }
+    if (metrics_out) dd_get_metrics(&dd, metrics_out);
 
-    /* İzleyiciyi temizle ve hook'u ayır */
     *running = false;
     dd_stop_monitor(&dd);
     dd_detach_from_utils();
 
-    /*
-     * NOT: Gerçek POSIX pthread_mutex_lock kilitlenmesi oluştuğu için kilitlenmiş
-     * iş parçacıkları pthread_join ile beklenmez (aksi halde süreç sonsuza kadar
-     * askıda kalır). İş parçacıkları detach edilerek raporlama sonrası temiz çıkış
-     * sağlanır.
-     */
-    pthread_detach(th_c1);
-    pthread_detach(th_c2);
-    pthread_detach(th_p1);
-
-    if (detected) {
-        log_event("EXP3", "TAMAMLANDI",
-                  "Gercek kilitlenme tespit edildi ve raporlandi. Program askida kalmadan sonlandiriliyor.");
-    } else {
-        log_event("EXP3", "UYARI", "Belirtilen sure icinde kilitlenme gozlemlenemedi.");
-    }
+    /* Kilitlenen threadler join edilmez, program askida kalmasin diye detach edilir */
+    pthread_detach(th1);
+    pthread_detach(th2);
+    pthread_detach(th3);
 
     dd_destroy(&dd);
     logger_destroy();

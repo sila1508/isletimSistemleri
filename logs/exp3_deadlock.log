@@ -1,122 +1,84 @@
 
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!           KRITIK UYARI: KILITLENME (DEADLOCK)              !!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  Tespit Turu   : Dongusel Bekleme (Circular Wait)
-  Bekleme Grafigi (WFG) Cevrimi:
-    [C1] --(bekliyor: Tampon A)--> [C2] --(bekliyor: Tampon B)--> [C1]
+[KILITLENME TESPITI] Dongusel bekleme zinciri (WFG):
+  C1 --(Tampon A)--> C2 --(Tampon B)--> C1
+  Kaynak Tahsis Grafigi (RAG):
+    Tahsis: Tampon B -> C1
+    Tahsis: Tampon A -> C2
+    Istek : C1 -> Tampon A
+    Istek : C2 -> Tampon B
+    Istek : P1 -> Tampon A
 
-  Kaynak Tahsis Grafigi (RAG) Anlik Durumu:
-    Tahsis (R -> T) : Tampon B        ==> C1
-    Tahsis (R -> T) : Tampon A        ==> C2
-    Istek  (T -> R) : C1              --> Tampon A
-    Istek  (T -> R) : C2              --> Tampon B
-    Istek  (T -> R) : P1              --> Tampon A
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[CEKISME] Tampon A: bekleyen=2, oran=2/3 (%66.7)
 
-[CEKISME ] Tampon 'A' yuksek cekisme! Anlik bekleyen: 2 | Cekisme: 2/3 (%66.7)
+[KILITLENME TESPITI] Dongusel bekleme zinciri (WFG):
+  C1 --(Tampon A)--> C2 --(Tampon B)--> C1
+  Kaynak Tahsis Grafigi (RAG):
+    Tahsis: Tampon B -> C1
+    Tahsis: Tampon A -> C2
+    Istek : C1 -> Tampon A
+    Istek : C2 -> Tampon B
+    Istek : P1 -> Tampon A
 
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!           KRITIK UYARI: KILITLENME (DEADLOCK)              !!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  Tespit Turu   : Dongusel Bekleme (Circular Wait)
-  Bekleme Grafigi (WFG) Cevrimi:
-    [C1] --(bekliyor: Tampon A)--> [C2] --(bekliyor: Tampon B)--> [C1]
+[CEKISME] Tampon A: bekleyen=2, oran=2/3 (%66.7)
 
-  Kaynak Tahsis Grafigi (RAG) Anlik Durumu:
-    Tahsis (R -> T) : Tampon B        ==> C1
-    Tahsis (R -> T) : Tampon A        ==> C2
-    Istek  (T -> R) : C1              --> Tampon A
-    Istek  (T -> R) : C2              --> Tampon B
-    Istek  (T -> R) : P1              --> Tampon A
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[KILITLENME TESPITI] Dongusel bekleme zinciri (WFG):
+  C1 --(Tampon A)--> C2 --(Tampon B)--> C1
+  Kaynak Tahsis Grafigi (RAG):
+    Tahsis: Tampon B -> C1
+    Tahsis: Tampon A -> C2
+    Istek : C1 -> Tampon A
+    Istek : C2 -> Tampon B
+    Istek : P1 -> Tampon A
 
-[CEKISME ] Tampon 'A' yuksek cekisme! Anlik bekleyen: 2 | Cekisme: 2/3 (%66.7)
+[BLOKE] C1 702 ms bloke (Tampon A, tutan: C2)
+[BLOKE] C2 702 ms bloke (Tampon B, tutan: C1)
+[BLOKE] P1 733 ms bloke (Tampon A, tutan: C2)
+[CEKISME] Tampon A: bekleyen=2, oran=2/3 (%66.7)
 
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!           KRITIK UYARI: KILITLENME (DEADLOCK)              !!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  Tespit Turu   : Dongusel Bekleme (Circular Wait)
-  Bekleme Grafigi (WFG) Cevrimi:
-    [C1] --(bekliyor: Tampon A)--> [C2] --(bekliyor: Tampon B)--> [C1]
+[KILITLENME TESPITI] Dongusel bekleme zinciri (WFG):
+  C1 --(Tampon A)--> C2 --(Tampon B)--> C1
+  Kaynak Tahsis Grafigi (RAG):
+    Tahsis: Tampon B -> C1
+    Tahsis: Tampon A -> C2
+    Istek : C1 -> Tampon A
+    Istek : C2 -> Tampon B
+    Istek : P1 -> Tampon A
 
-  Kaynak Tahsis Grafigi (RAG) Anlik Durumu:
-    Tahsis (R -> T) : Tampon B        ==> C1
-    Tahsis (R -> T) : Tampon A        ==> C2
-    Istek  (T -> R) : C1              --> Tampon A
-    Istek  (T -> R) : C2              --> Tampon B
-    Istek  (T -> R) : P1              --> Tampon A
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[BLOKE] C1 954 ms bloke (Tampon A, tutan: C2)
+[BLOKE] C2 954 ms bloke (Tampon B, tutan: C1)
+[BLOKE] P1 985 ms bloke (Tampon A, tutan: C2)
+[CEKISME] Tampon A: bekleyen=2, oran=2/3 (%66.7)
 
-[BLOKE   ] Is parcacigi 'C1' 719 ms suredir bloke! Beklenen: Tampon A | Tutan: C2
-[BLOKE   ] Is parcacigi 'C2' 717 ms suredir bloke! Beklenen: Tampon B | Tutan: C1
-[BLOKE   ] Is parcacigi 'P1' 746 ms suredir bloke! Beklenen: Tampon A | Tutan: C2
-[CEKISME ] Tampon 'A' yuksek cekisme! Anlik bekleyen: 2 | Cekisme: 2/3 (%66.7)
+[KILITLENME TESPITI] Dongusel bekleme zinciri (WFG):
+  C1 --(Tampon A)--> C2 --(Tampon B)--> C1
+  Kaynak Tahsis Grafigi (RAG):
+    Tahsis: Tampon B -> C1
+    Tahsis: Tampon A -> C2
+    Istek : C1 -> Tampon A
+    Istek : C2 -> Tampon B
+    Istek : P1 -> Tampon A
 
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!           KRITIK UYARI: KILITLENME (DEADLOCK)              !!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  Tespit Turu   : Dongusel Bekleme (Circular Wait)
-  Bekleme Grafigi (WFG) Cevrimi:
-    [C1] --(bekliyor: Tampon A)--> [C2] --(bekliyor: Tampon B)--> [C1]
+[BLOKE] C1 1209 ms bloke (Tampon A, tutan: C2)
+[BLOKE] C2 1209 ms bloke (Tampon B, tutan: C1)
+[BLOKE] P1 1240 ms bloke (Tampon A, tutan: C2)
+[CEKISME] Tampon A: bekleyen=2, oran=2/3 (%66.7)
 
-  Kaynak Tahsis Grafigi (RAG) Anlik Durumu:
-    Tahsis (R -> T) : Tampon B        ==> C1
-    Tahsis (R -> T) : Tampon A        ==> C2
-    Istek  (T -> R) : C1              --> Tampon A
-    Istek  (T -> R) : C2              --> Tampon B
-    Istek  (T -> R) : P1              --> Tampon A
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+--- RAG / WFG Anlik Durumu ---
+  Tahsis : Tampon B -> C1
+  Tahsis : Tampon A -> C2
+  Bekleme: C1 --(Tampon A, 1271 ms)--> C2
+  Bekleme: C2 --(Tampon B, 1271 ms)--> C1
+  Bekleme: P1 --(Tampon A, 1302 ms)--> C2
+------------------------------
 
-[BLOKE   ] Is parcacigi 'C1' 978 ms suredir bloke! Beklenen: Tampon A | Tutan: C2
-[BLOKE   ] Is parcacigi 'C2' 976 ms suredir bloke! Beklenen: Tampon B | Tutan: C1
-[BLOKE   ] Is parcacigi 'P1' 1005 ms suredir bloke! Beklenen: Tampon A | Tutan: C2
-[CEKISME ] Tampon 'A' yuksek cekisme! Anlik bekleyen: 2 | Cekisme: 2/3 (%66.7)
-
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!           KRITIK UYARI: KILITLENME (DEADLOCK)              !!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  Tespit Turu   : Dongusel Bekleme (Circular Wait)
-  Bekleme Grafigi (WFG) Cevrimi:
-    [C1] --(bekliyor: Tampon A)--> [C2] --(bekliyor: Tampon B)--> [C1]
-
-  Kaynak Tahsis Grafigi (RAG) Anlik Durumu:
-    Tahsis (R -> T) : Tampon B        ==> C1
-    Tahsis (R -> T) : Tampon A        ==> C2
-    Istek  (T -> R) : C1              --> Tampon A
-    Istek  (T -> R) : C2              --> Tampon B
-    Istek  (T -> R) : P1              --> Tampon A
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-[BLOKE   ] Is parcacigi 'C1' 1235 ms suredir bloke! Beklenen: Tampon A | Tutan: C2
-[BLOKE   ] Is parcacigi 'C2' 1233 ms suredir bloke! Beklenen: Tampon B | Tutan: C1
-[BLOKE   ] Is parcacigi 'P1' 1262 ms suredir bloke! Beklenen: Tampon A | Tutan: C2
-[CEKISME ] Tampon 'A' yuksek cekisme! Anlik bekleyen: 2 | Cekisme: 2/3 (%66.7)
-
---- KAYNAK TAHSIS (RAG) VE BEKLEME GRAFIGI (WFG) ---
-  [Kaynak Sahipligi (R -> T)]
-    Tampon B          ==> C1
-    Tampon A          ==> C2
-  [Bekleme Kenarlari (T -> R -> Sahip)]
-    C1             --(Tampon A, 1357 ms)--> C2
-    C2             --(Tampon B, 1355 ms)--> C1
-    P1             --(Tampon A, 1384 ms)--> C2
-----------------------------------------------------
-
-
-================ KILITLENME VE CEKISME OZETI ================
-  Toplam Grafik Kontrolu     : 5
-  Tespit Edilen Kilitlenme   : 5
-  Bloke Olma Olay Sayisi     : 3 (Toplam bloke: 4096 ms)
-  Toplam Kilit Alma          : 6
-  Toplam Kaynak Cekismesi    : 3
-  Ortalama Bekleme Suresi    : 455.11 ms
-  Maksimum Bekleme Suresi    : 1384 ms
-
-  [Tampon Bazli Cekisme Tablosu]
-  Tampon       | Kilit    | Cekisme  | MaxBekle   | MaxKuyruk 
-  -------------+----------+----------+------------+-----------
-  B            | 5        | 1        |    1356 ms | 1         
-  A            | 1        | 2        |    1385 ms | 2         
-=============================================================
+--- Kilitlenme ve Cekisme Ozeti ---
+Kontrol sayisi    : 5
+Kilitlenme sayisi : 5
+Bloke olayi       : 3 (toplam 3844 ms)
+Kilit alma        : 6 | Cekisme: 3
+Ort / Max bekleme : 427.11 ms / 1302 ms
+Tampon   Kilit  Cekisme  MaxBekle   MaxKuyruk
+B        5      1          1271 ms  1
+A        1      2          1302 ms  2
+-----------------------------------
 
