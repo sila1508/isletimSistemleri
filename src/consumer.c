@@ -9,10 +9,11 @@
  * Sakarya Üniversitesi - 2026-2027 Güz İşletim Sistemleri Dersi Projesi
  * Kişi 1 (Çekirdek Senkronizasyon ve Tampon Modülü)
  * Dosya: src/consumer.c
- * Açıklama: Tüketici (Consumer) iş parçacığı rutini.
- *           - Tekli tüketim (ör. A>C1): Kaynak tampondan veri alır, siler ve işler.
- *           - Zincirleme akış (ör. B>C3>A): Kaynak tampondan veri alır,
- *             işler ve hedef tampona yeni öğe olarak yazar.
+ * Açıklama: Lab07 (tuketici sınıfı) ve Lab10 (ThreadDemo1 çift kilit sırası)
+ *           yapılarına uygun tüketici iş parçacığı rutini.
+ *           - Tekli tüketim (ör. A>C1): buffer_get() ile tampondan alır ve işler.
+ *           - Zincirleme akış (ör. B>C3>A): Kaynak tampondan alıp işler,
+ *             hedef tampona yeni öğe olarak yazar.
  * ============================================================================
  */
 
@@ -53,9 +54,9 @@ void *consumer_thread(void *arg) {
                 }
             }
         } else {
-            /* Tekli tüketim (sink): source_buffer'dan oku, sil ve işle */
+            /* Tekli tüketim (kubDelik.get karşılığı): oku, sil ve işle */
             BufferItem item;
-            if (!buffer_pop(c->source_buffer, &item, c->name, &c->metrics)) {
+            if (!buffer_get(c->source_buffer, &item, c->name, &c->metrics)) {
                 break;
             }
 

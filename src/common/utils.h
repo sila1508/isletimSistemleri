@@ -11,10 +11,11 @@
  * Sakarya Üniversitesi - 2026-2027 Güz İşletim Sistemleri Dersi Projesi
  * Kişi 1 (Çekirdek Senkronizasyon ve Tampon Modülü)
  * Dosya: src/common/utils.h
- * Açıklama: Paylaşılan sınırlı tampon (bounded buffer) veri yapısı,
- *           dolu/boş kontrolleri, üretici/tüketici parametreleri,
- *           performans metrik sayaçları, standart olay loglama ve
- *           kilitlenme (deadlock) tespit modülü bildirim arayüzünü tanımlar.
+ * Açıklama: Lab07 (ureticiTuketici / kubDelik put-get), Lab08 (Kritik Bölge
+ *           senkronizasyonu), Lab09 (Semafor disiplini) ve Lab10 (Deadlock
+ *           kilit sıralaması) yapıları esas alınarak C / pthread ile
+ *           gerçekleştirilmiş sınırlı tampon, metrik, loglama ve kilitlenme
+ *           bildirim arayüzlerini tanımlar.
  * ============================================================================
  */
 
@@ -34,10 +35,10 @@ typedef struct {
 } BufferItem;
 
 /*
- * Sınırlı Tampon (Bounded Buffer) Yapısı:
+ * Sınırlı Tampon (Bounded Buffer) Yapısı (Lab07 kubDelik yapısının çoklu-öğe C karşılığı):
  * Dairesel dizi (circular buffer) mantığıyla çalışır.
  * pthread_mutex_t ile karşılıklı dışlama (mutual exclusion),
- * pthread_cond_t ile dolu/boş bekleme senkronizasyonu sağlar.
+ * pthread_cond_t ile while(...) wait / notifyAll() senkronizasyonu sağlar.
  */
 typedef struct {
     char name[MAX_BUFFER_NAME];     /* Tampon adı (ör. "A", "B") */
@@ -47,9 +48,9 @@ typedef struct {
     int head;                       /* Okuma (tüketme) indeksi */
     int tail;                       /* Yazma (üretme) indeksi */
 
-    pthread_mutex_t mutex;          /* Kritik bölge kilidi */
-    pthread_cond_t not_full;        /* Tamponda boş yer açıldığında sinyal */
-    pthread_cond_t not_empty;       /* Tampona yeni veri eklendiğinde sinyal */
+    pthread_mutex_t mutex;          /* Kritik bölge kilidi (Lab08 lockObject karşılığı) */
+    pthread_cond_t not_full;        /* Tamponda boş yer açıldığında uyandırma */
+    pthread_cond_t not_empty;       /* Tampona yeni veri eklendiğinde uyandırma */
 
     bool shutdown;                  /* Süre dolduğunda bekleyenleri uyandırmak için */
 } BoundedBuffer;
@@ -87,7 +88,7 @@ typedef struct {
 } ThreadMetrics;
 
 /*
- * Üretici (Producer) İş Parçacığı Konfigürasyonu:
+ * Üretici (Producer) İş Parçacığı Konfigürasyonu (Lab07 uretici sınıfı karşılığı):
  * Örnek kural: P1>A, aralık: P1:2 (2 ms)
  */
 typedef struct {
@@ -99,12 +100,12 @@ typedef struct {
 } ProducerArgs;
 
 /*
- * Tüketici (Consumer) İş Parçacığı Konfigürasyonu:
+ * Tüketici (Consumer) İş Parçacığı Konfigürasyonu (Lab07 tuketici sınıfı karşılığı):
  * - Tekli tüketim (ör. A>C1): target_buffer == NULL
  * - Zincirleme tüketim-üretim (ör. B>C3>A): target_buffer != NULL
- * - Deney 3 (Kilitlenme): hold_both_locks == true iken reverse_lock_order
- *   değeri ile iki tamponun kilitleri aynı sırada (src->dst) veya
- *   zıt sırada (dst->src) alınarak döngüsel bekleme test edilebilir.
+ * - Deney 3 (Kilitlenme, Lab10 ThreadDemo1 yapısı): hold_both_locks == true iken
+ *   reverse_lock_order değeri ile iki tamponun kilitleri düz (src->dst) veya
+ *   zıt sırada (dst->src) alınarak döngüsel bekleme oluşturulur.
  */
 typedef struct {
     char name[MAX_THREAD_NAME];     /* İş parçacığı adı (ör. "C1", "C3") */
@@ -135,7 +136,7 @@ bool buffer_is_empty(BoundedBuffer *buf);
 void buffer_signal_shutdown(BoundedBuffer *buf);
 
 /*
- * Tampona tamsayı öğe ekler (Üretici işlemi).
+ * Tampona tamsayı öğe ekler (Lab07 kubDelik.put() karşılığı).
  * Tampon doluysa yer açılana kadar veya shutdown gelene kadar bekler.
  */
 bool buffer_push(
@@ -146,7 +147,7 @@ bool buffer_push(
 );
 
 /*
- * Tampondan öğe çıkarır (Tüketici işlemi).
+ * Tampondan öğe çıkarır (Lab07 kubDelik.get() karşılığı).
  * Tampon boşsa veri gelene kadar veya shutdown gelene kadar bekler.
  */
 bool buffer_pop(
@@ -155,6 +156,25 @@ bool buffer_pop(
     const char *thread_name,
     ThreadMetrics *metrics
 );
+
+/* Lab07 (put/get) isimlendirmesi ile birebir uyumlu sarmalayıcılar */
+static inline bool buffer_put(
+    BoundedBuffer *buf,
+    BufferItem item,
+    const char *thread_name,
+    ThreadMetrics *metrics
+) {
+    return buffer_push(buf, item, thread_name, metrics);
+}
+
+static inline bool buffer_get(
+    BoundedBuffer *buf,
+    BufferItem *out_item,
+    const char *thread_name,
+    ThreadMetrics *metrics
+) {
+    return buffer_pop(buf, out_item, thread_name, metrics);
+}
 
 /*
  * Zincirleme tüketim-üretim (B>C3>A) ve Deney 3 kilitlenme senaryosu için

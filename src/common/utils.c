@@ -12,9 +12,10 @@
  * Sakarya Üniversitesi - 2026-2027 Güz İşletim Sistemleri Dersi Projesi
  * Kişi 1 (Çekirdek Senkronizasyon ve Tampon Modülü)
  * Dosya: src/common/utils.c
- * Açıklama: Sınırlı tampon işlemleri (ekleme, çıkarma, dolu/boş kontrolü,
- *           zincirleme aktarım), mutex ve koşul değişkeni senkronizasyonu,
- *           olay loglama ve kilitlenme tespit modülü bildirimlerini içerir.
+ * Açıklama: Lab07 (kubDelik put/get + while bekleme + broadcast),
+ *           Lab08 (Kritik Bölge kilitleme disiplini) ve Lab10 (çift kilit
+ *           sıralaması ile kilitlenme) yapılarıyla uyumlu C / pthread
+ *           gerçekleştirimi.
  * ============================================================================
  */
 
@@ -141,7 +142,7 @@ void notify_lock_event(const char *thread_name, const char *resource_name, LockE
     }
 }
 
-/* --- Dahili Kilit Alma/Bırakma Yardımcıları --- */
+/* --- Dahili Kilit Alma/Bırakma Yardımcıları (Lab08 kilit disiplini) --- */
 
 static void lock_buffer_with_tracking(
     BoundedBuffer *buf,
@@ -236,6 +237,7 @@ void buffer_signal_shutdown(BoundedBuffer *buf) {
     }
     pthread_mutex_lock(&buf->mutex);
     buf->shutdown = true;
+    /* Lab07 notifyAll() karşılığı: bekleyen tüm iş parçacıklarını uyandır */
     pthread_cond_broadcast(&buf->not_full);
     pthread_cond_broadcast(&buf->not_empty);
     pthread_mutex_unlock(&buf->mutex);
@@ -253,7 +255,9 @@ bool buffer_push(
 
     lock_buffer_with_tracking(buf, thread_name, metrics);
 
-    /* Tampon doluysa yer açılana kadar bekle */
+    /*
+     * ******** Kritik Bolge Baslangici (Lab07 kubDelik.put + Lab08) **********
+     */
     while (buf->count == buf->capacity && !buf->shutdown) {
         struct timespec w_start, w_end;
         clock_gettime(CLOCK_MONOTONIC, &w_start);
@@ -286,7 +290,12 @@ bool buffer_push(
     log_event(thread_name, "URETIM", "Deger %d -> Tampon %s (Doluluk: %d/%d)",
               item.value, buf->name, buf->count, buf->capacity);
 
-    pthread_cond_signal(&buf->not_empty);
+    /* Lab07 notifyAll() mantığıyla bekleyen tüketicileri uyandır */
+    pthread_cond_broadcast(&buf->not_empty);
+    /*
+     * ******** Kritik Bolge Bitisi *******************************************
+     */
+
     unlock_buffer_with_tracking(buf, thread_name);
     return true;
 }
@@ -303,7 +312,9 @@ bool buffer_pop(
 
     lock_buffer_with_tracking(buf, thread_name, metrics);
 
-    /* Tampon boşsa veri gelene kadar bekle */
+    /*
+     * ******** Kritik Bolge Baslangici (Lab07 kubDelik.get + Lab08) **********
+     */
     while (buf->count == 0 && !buf->shutdown) {
         struct timespec w_start, w_end;
         clock_gettime(CLOCK_MONOTONIC, &w_start);
@@ -336,7 +347,12 @@ bool buffer_pop(
     log_event(thread_name, "TUKETIM", "Deger %d <- Tampon %s (Doluluk: %d/%d)",
               out_item->value, buf->name, buf->count, buf->capacity);
 
-    pthread_cond_signal(&buf->not_full);
+    /* Lab07 notifyAll() mantığıyla bekleyen üreticileri uyandır */
+    pthread_cond_broadcast(&buf->not_full);
+    /*
+     * ******** Kritik Bolge Bitisi *******************************************
+     */
+
     unlock_buffer_with_tracking(buf, thread_name);
     return true;
 }
@@ -356,8 +372,8 @@ bool buffer_transfer(
 
     /*
      * Normal zincirleme akış (ör. B>C3>A):
-     * Kaynak tampondan öğeyi alır, kilidi bırakır, işleme süresini bekler
-     * ve hedef tampona ekler (deadlock oluşmaz).
+     * Kaynak tampondan get (buffer_pop) ile öğeyi alır, işleme süresini
+     * sleep_ms() ile bekler ve hedef tampona put (buffer_push) ile yazar.
      */
     if (!hold_both_locks) {
         BufferItem item;
@@ -372,19 +388,29 @@ bool buffer_transfer(
     }
 
     /*
-     * Deney 3 (Kilitlenme Senaryosu):
-     * İş parçacıkları iki tamponun kilidini aynı anda tutar.
-     * Bir grup (reverse_lock_order == false) önce src sonra dst kilidini alırken,
-     * diğer grup (reverse_lock_order == true) önce dst sonra src kilidini alır.
-     * Bu zıt kilit sırası döngüsel beklemeye (circular wait) yol açar.
+     * Deney 3 (Kilitlenme Senaryosu — Lab10 ThreadDemo1 kilit sırası yapısı):
+     * Bir grup önce first (src) kilidini tutup second (dst) kilidini beklerken,
+     * diğer grup (reverse_lock_order == true) önce dst kilidini tutup src
+     * kilidini bekler. İki kilit arasında sleep_ms() ile döngüsel bekleme oluşur.
      */
     BoundedBuffer *first = reverse_lock_order ? dst : src;
     BoundedBuffer *second = reverse_lock_order ? src : dst;
 
     lock_buffer_with_tracking(first, thread_name, metrics);
-    sleep_ms(process_ms > 0 ? process_ms : 1);
-    lock_buffer_with_tracking(second, thread_name, metrics);
+    log_event(thread_name, "KILIT_SIRASI",
+              "%s kilidini tutuyor, %s kilidini bekliyor...",
+              first->name, second->name);
 
+    sleep_ms(process_ms > 0 ? process_ms : 1);
+
+    lock_buffer_with_tracking(second, thread_name, metrics);
+    log_event(thread_name, "KILIT_SIRASI",
+              "%s ve %s kilitleri birlikte tutuldu",
+              first->name, second->name);
+
+    /*
+     * ******** Kritik Bolge Baslangici ***************************************
+     */
     bool ok = false;
     if (!src->shutdown && !dst->shutdown && src->count > 0 && dst->count < dst->capacity) {
         BufferItem item = src->items[src->head];
@@ -406,10 +432,13 @@ bool buffer_transfer(
                   src->name, src->count, src->capacity,
                   dst->name, dst->count, dst->capacity);
 
-        pthread_cond_signal(&src->not_full);
-        pthread_cond_signal(&dst->not_empty);
+        pthread_cond_broadcast(&src->not_full);
+        pthread_cond_broadcast(&dst->not_empty);
         ok = true;
     }
+    /*
+     * ******** Kritik Bolge Bitisi *******************************************
+     */
 
     unlock_buffer_with_tracking(second, thread_name);
     unlock_buffer_with_tracking(first, thread_name);

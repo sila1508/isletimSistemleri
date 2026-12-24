@@ -10,8 +10,9 @@
  * Sakarya Üniversitesi - 2026-2027 Güz İşletim Sistemleri Dersi Projesi
  * Kişi 1 (Çekirdek Senkronizasyon ve Tampon Modülü)
  * Dosya: src/producer.c
- * Açıklama: Üretici (Producer) iş parçacığı rutini. Belirtilen aralıklarla
- *           tamsayı veriler üretir ve paylaşılan sınırlı tampona ekler.
+ * Açıklama: Lab07 (uretici sınıfı) yapısına uygun üretici iş parçacığı rutini.
+ *           Belirtilen aralıklarla tamsayı üretir ve buffer_put() üzerinden
+ *           paylaşılan sınırlı tampona ekler.
  * ============================================================================
  */
 
@@ -42,8 +43,8 @@ void *producer_thread(void *arg) {
         snprintf(item.producer_name, MAX_THREAD_NAME, "%s", p->name);
         clock_gettime(CLOCK_MONOTONIC, &item.created_at);
 
-        /* Hedef tampona güvenli şekilde ekle; kapanış sinyali gelirse döngüden çık */
-        if (!buffer_push(p->target_buffer, item, p->name, &p->metrics)) {
+        /* Hedef tampona (kubDelik.put karşılığı) güvenli şekilde ekle */
+        if (!buffer_put(p->target_buffer, item, p->name, &p->metrics)) {
             break;
         }
     }
